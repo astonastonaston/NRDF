@@ -52,10 +52,11 @@ def egrad2rgrad(egrad, q, device='cuda', norm=True):
 
 
 def rdfgrad(egrad, q, dist, step_size, device='cuda', norm=True):
-
+    # compute riemannian gradient from euclidean gradient
     rgrad = egrad2rgrad(egrad, q, device=device, norm=norm) # [bs, nj, 4]
     rgrad = -step_size * dist * rgrad
-   
+
+    # update noisy pose quaternion along the manifold via exponential map
     res = exp_map(q, rgrad, device=device)
 
     return res

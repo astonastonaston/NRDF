@@ -12,7 +12,9 @@ from configs.config import load_config
 from lib.utils.data_utils import amass_splits, geo, load_faiss
 from lib.utils.transforms import axis_angle_to_quaternion, quaternion_to_axis_angle
 from lib.data.dataloaders import PerturbData
+import pdb
 
+# TODO: Just modify sampling strategy a bit (0.6:0.3:0.1) for adapting to NRMF training data generation
 
 def nn_search(quat, index, dist_cal, all_poses_aa, all_poses_quat, k_faiss=1000, k_dist=1, org_poses=None):
     """
@@ -31,22 +33,22 @@ def nn_search(quat, index, dist_cal, all_poses_aa, all_poses_quat, k_faiss=1000,
 
     """
     
-    # stage I: search K candidates
+    # stage I: search K candidates (with Euclidean distance) for pre-filtering
     key_faiss = quat.reshape(len(quat), -1).astype(np.float32)
     _, neighbors = index.search(key_faiss, k_faiss)
 
-    nn_quats = all_poses_quat[neighbors].reshape(len(quat), k_faiss, -1, 4)
+    nn_quats = all_poses_quat[neighbors].reshape(len(quat), k_faiss, -1, 4) # AMASS clean poses corresponding to the noisy poses
     nn_poses_aa = all_poses_aa[neighbors].reshape(len(quat), k_faiss, -1)
 
     if org_poses is not None:
         org_quat = axis_angle_to_quaternion(torch.from_numpy(org_poses.reshape(len(org_poses), -1, 3))).detach().numpy() # [N, 21, 4]
         
-        nn_quats = np.concatenate((nn_quats, org_quat[:, np.newaxis, :]), axis=1)
+        nn_quats = np.concatenate((nn_quats, org_quat[:, np.newaxis, :]), axis=1) # add original clean poses before perturbations
         nn_poses_aa = np.concatenate((nn_poses_aa, org_poses[:, np.newaxis, :]), axis=1)
         
         k_faiss += 1
 
-    # stage II: NN search within K candidates
+    # stage II: NN search within K candidates (with geodesic distance) for geodesic-distance selection
     dist, nn_id = dist_cal.dist_calc(
         noisy_quats=torch.from_numpy(quat),
         valid_quats=torch.from_numpy(nn_quats), 
@@ -111,9 +113,9 @@ class DataGenerator(object):
                 if self.parallel:
                     seq = self.seq_file.split('/')[1]
 
-                if osp.exists(osp.join(out_ds_dir, seq)):
-                    print('Done...', split, seq)
-                    continue
+                # if osp.exists(osp.join(out_ds_dir, seq)):
+                #     print('Done...', split, seq)
+                #     continue
 
                 if not 'npz' in seq:
                     continue
@@ -125,6 +127,7 @@ class DataGenerator(object):
                     continue
 
                 res_dict = self.gen_single_seq(seq_path=seq_path)
+                pdb.set_trace()
 
                 np.savez(osp.join(out_ds_dir, seq), dist=res_dict['dist_all'], noisy_quats=res_dict['perturbed_quats'],
                          noisy_pose_aa=res_dict['perturbed_poses_aa'], nn_quats=res_dict['nn_quats'], nn_poses_aa=res_dict['nn_poses_aa'])
@@ -137,7 +140,7 @@ class DataGenerator(object):
                 break
 
     def gen_single_seq(self, seq_path):
-        # create dataloader
+        # create dataloader for perturbed quarternions by perturbing along the manifold SO(3)^nj direction
         perturbed_data = PerturbData(data_path=seq_path,
                                      mode=self.mode,
                                      num_samples=self.num_samples,
@@ -151,9 +154,12 @@ class DataGenerator(object):
         dist_all = []
 
         for data_batch in perturbed_dataloader:
-            quat = data_batch.get('perturbed_quat')[0].numpy()
-            aa_clean = data_batch.get('org_pose_aa')[0].numpy()
+            quat = data_batch.get('perturbed_quat')[0].numpy() # perturbed quaternion
+            aa_clean = data_batch.get('org_pose_aa')[0].numpy() # axis-angle
 
+            # Euclidean pre-filtering + Geodesic selection: two-stage NN search
+            # k_faist = 1000 -> pre-filtering candidates
+            # k_dist = 1 -> geodesic final nearest neighbors
             k_quats, k_poses_aa, dist = nn_search(quat=quat,
                                                   index=self.index,
                                                   dist_cal=self.dist_cal,
@@ -178,11 +184,11 @@ class DataGenerator(object):
         dist_all = np.array(dist_all)  # [N, 1]
 
         res_dict = {
-            'nn_quats': nn_quats,
-            'nn_poses_aa': nn_poses_aa,
-            'perturbed_quats': perturbed_quats,
-            'perturbed_poses_aa': perturbed_poses_aa,
-            'dist_all': dist_all
+            'nn_quats': nn_quats, # clean poses in quaternion format
+            'nn_poses_aa': nn_poses_aa, # clean poses in axis-angle format
+            'perturbed_quats': perturbed_quats, # noisy poses in quaternion format
+            'perturbed_poses_aa': perturbed_poses_aa, # noisy poses in axis-angle format
+            'dist_all': dist_all # geodesic distance between noisy and clean poses in quaternion calculations
         }
 
         return res_dict

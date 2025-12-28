@@ -10,13 +10,13 @@ from lib.utils.transforms import axis_angle_to_quaternion
 def gradient(inputs, outputs):
     d_points = torch.ones_like(outputs, requires_grad=False, device=outputs.device)
     points_grad = grad(
-        outputs=outputs,
-        inputs=inputs,
+        outputs=outputs, # predicted unsigned distance
+        inputs=inputs, # input pose quaternion
         grad_outputs=d_points,
         create_graph=True,
         retain_graph=True,
         only_inputs=True)[0]
-    return points_grad
+    return points_grad # computed Euclidean gradient
 
 
 def cal_dist_geo(nonman_pose, man_pose):

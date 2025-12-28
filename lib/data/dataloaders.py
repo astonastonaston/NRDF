@@ -36,6 +36,7 @@ def nrdf_sampling(dist, k):
     dist = dist[:, np.newaxis] * weights * float(
         n_joints)  # [bs, nj]: dis values distributed to multiple body joints
 
+    # compute delta quaternions along the manifold SO(3)^nj via the exponential map Exp(hv) 
     delta_quat = np.concatenate(
         (np.cos(0.5 * dist)[:, :, np.newaxis], np.sin(0.5 * dist)[:, :, np.newaxis] * dirs),
         axis=2)  # [bs, nj, 4]
@@ -152,12 +153,12 @@ class PoseData(Dataset):
 
         subsample_indices = np.random.randint(0, len(bdata['noisy_quats']), self.num_pts)
 
-        # noisy data
+        # noisy data subsampling to self.num_pts
         poses = bdata['noisy_quats'][subsample_indices].astype(np.float32)
         
         dist = dist[subsample_indices]
 
-        # clean data
+        # clean data subsampling to self.num_pts
         cdata = np.load(self.clean_seqs[idx])
         subsample_indices_clean = np.random.randint(0, len(cdata['pose_body']), self.num_pts)
         clean_poses = cdata['pose_body'][:, :63][subsample_indices_clean].astype(np.float32)

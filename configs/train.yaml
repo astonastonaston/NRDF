@@ -1,11 +1,11 @@
 data:
-  data_dir: /home/ubuntu/data/nrdf_data/NOISY_POSES/gaussian_0.785 # Training data directory
-  amass_dir: /home/ubuntu/data/nrdf_data/SAMPLED_POSES
+  data_dir: /home/nan/Desktop/NRDF/datasets/NOISY_POSES/gaussian_0.785 # Training data directory
+  amass_dir: /home/nan/Desktop/NRDF/datasets/SAMPLED_POSES
   sample_pt: 100000
   num_pts: 10000
 experiment:
   bodymodel: smpl
-  root_dir: /home/ubuntu/code/NRDF/checkpoints # Where to save checkpoints and final trained model_quat #todo
+  root_dir: /home/nan/Desktop/NRDF/checkpoints # Where to save checkpoints and final trained model_quat #todo
   type: BaseTrainer
   exp_name: amass
   num_part: 21
@@ -53,3 +53,4 @@ train:
   train_stage_2: 100000  #freeze weight prediction
   square: False
   abs: True
+

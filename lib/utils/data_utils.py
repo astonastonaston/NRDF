@@ -6,8 +6,8 @@ import numpy as np
 
 amass_splits = {
     'train': ['CMU', 'MPI_Limits', 'TotalCapture', 'Eyes_Japan_Dataset', 'KIT', 'BioMotionLab_NTroje' ,'BMLhandball',
-              'BMLmovi', 'EKUT', 'TCD_handMocap', 'ACCAD'],
-    'test': ['Transitions_mocap', 'SSM_synced'],
+              'BMLmovi', 'EKUT', 'TCD_handMocap', 'ACCAD'], # 11 splits for training
+    'test': ['Transitions_mocap', 'SSM_synced'], # 2 splits for testing
     'valid': ['HumanEva', 'MPI_HDM05', 'SFU', 'MPI_mosh'],
 }
 

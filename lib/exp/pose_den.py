@@ -45,7 +45,9 @@ class Projector(object):
         # initialize input noisy pose
         self.noisy_pose = None
         if noisy_pose_path is not None:
-            self.noisy_pose = self._load_noisy_pose(noisy_pose_path)  # torch [bs, nj*3]
+            # changed to loading my motion dataset
+            # self.noisy_pose = self._load_noisy_pose(noisy_pose_path)  # torch [bs, nj*3]
+            self.noisy_pose = self._my_load_noisy_pose(noisy_pose_path, subsample=False)  # torch [bs, nj*3]
         else:
             # self.noisy_pose = torch.from_numpy(noisy_pose).to(torch.float32).to(self.device) # torch [bs, nj*3]
             self.noisy_pose = noisy_pose # torch [bs, nj*3]
@@ -80,7 +82,7 @@ class Projector(object):
 
             dist = dist_pred.reshape(-1, 1, 1)
 
-            # Riemannian gradient descent
+            # Riemannian gradient descent to update noisy pose quaternion
             noisy_pose_quat = rdfgrad(egrad=grad_val, q=noisy_pose_quat, dist=dist, step_size=step_size, device=self.device)
 
             noisy_pose_quat = noisy_pose_quat.detach()
@@ -104,6 +106,19 @@ class Projector(object):
 
         return step_aa, step_dist
 
+    def _my_load_noisy_pose(self, path, subsample=True):
+        noisy_pose = np.load(path, allow_pickle=True)['nrdf_aa']['nrdf_pose_aa_63']
+        
+        if subsample:
+            # randomly sample 100 poses
+            subsample_indices = np.random.randint(0, len(noisy_pose), 100)
+            noisy_pose = noisy_pose[subsample_indices]
+        
+        np.savez(osp.join(self.op_dir, 'input.npz'), pose=noisy_pose)
+        noisy_pose = torch.from_numpy(noisy_pose).to(torch.float32).to(self.device)
+
+        return noisy_pose
+    
     def _load_noisy_pose(self, path, subsample=True):
         noisy_pose = np.load(path)['noisy_pose_aa']
         
@@ -208,7 +223,7 @@ if __name__ == "__main__":
 
     # evaluation related terms
     parser.add_argument("-e", "--eval", action="store_true", help="if calculate error")
-    parser.add_argument("-bp", "--bm_path", type=str, default="/home/ubuntu/data/smplx_models",
+    parser.add_argument("-bp", "--bm_path", type=str, default="/home/nan/Desktop/NRDF/smplhub",
                         help="SMPL body model path")     
     parser.add_argument("-fd", "--faiss_model_dir", type=str, default="/home/ubuntu/data/faiss_nrdf",
                         help="Path to the pretrained faiss model")
@@ -218,3 +233,11 @@ if __name__ == "__main__":
     args = parser.parse_args()
     
     project_poses(args)
+
+
+# python lib/exp/pose_den.py --noisy_data_path /home/nan/Desktop/NRMFOptim/sprintMesh2/out_sequence_smpl_rots.pkl \
+#     --model_dir /home/nan/Desktop/NRDF/checkpoints/prev_amass_softplus_l1_0.0001_10000_dist0.5_eik0.0_man0.1-20251212T182757Z-3-001/amass_softplus_l1_0.0001_10000_dist0.5_eik0.0_man0.1 \
+#     --bm_path /home/nan/Desktop/NRDF/smplhub/smpl/SMPL_N_model_generate_from_npz.pkl \
+#     --step_size 0.01 \
+#     --iterations 200 \
+#     --device cuda

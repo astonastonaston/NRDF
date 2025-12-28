@@ -42,12 +42,15 @@ class NRDF(torch.nn.Module):
         if dist_gt is not None:
             dist_gt = dist_gt.reshape(-1)
         
+        # encode input pose quat to latent space
         pose_latent = self.enc(pose_in)
 
         if train:
+            # predict input poses' manifold distance values from DFNet, and compute loss on that
             dist_pred = self.dfnet(pose_latent)
             loss = self.loss_l1(dist_pred[:, 0], dist_gt)
 
+            # predict clean poses' manifold distance values from DFNet, and compute loss by regularizations
             man_pose_latent = self.enc(man_poses)
             dist_man = self.dfnet(man_pose_latent)
             loss_man = (dist_man.abs()).mean()

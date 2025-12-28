@@ -5,6 +5,7 @@ import os
 import os.path as osp
 import argparse
 import numpy as np
+import pdb
 
 from lib.utils.data_utils import amass_splits
 
@@ -41,9 +42,10 @@ def sample_amass_poses(data_dir, keep_rate=0.3, mode='train'):
                 pose_len = len(cdata['poses'])
 
                 # skip first and last frames to avoid initial standard poses, e.g. T pose
+                # keep 80% of frames, then sample keep_rate (0.3) portion
                 cdata_ids = np.random.choice(list(range(int(0.1 * pose_len), int(0.9 * pose_len), 1)),
                                              int(keep_rate * 0.8 * pose_len),
-                                             replace=False)
+                                             replace=False) 
                 if len(cdata_ids) < 1:
                     continue
 
@@ -51,6 +53,7 @@ def sample_amass_poses(data_dir, keep_rate=0.3, mode='train'):
                 pose_body.extend(full_pose[:, 3:72])  # [keep_rate*0.8*N, 69]
 
             pose_body = np.array(pose_body)
+            pdb.set_trace()
 
             np.savez(out_path, pose_body=pose_body)
             print(mode, split, seq, len(pose_body))

@@ -106,7 +106,9 @@ class StructureEncoder(nn.Module):
         self.num_joints = len(self.parent_mapping)
         self.out_dim = self.num_joints * local_feature_size
 
-        self.net = nn.ModuleList(
+        # one BoneMLP per joint. Root joint MLP input: bone_feat; Other joints MLP input: bone_feat + parent_feature
+        # encode hierarchical joint dependencies
+        self.net = nn.ModuleList( 
             [BoneMLP(self.input_dim, local_feature_size, self.parent_mapping[i], opt['act'], opt['beta']) for i in
              range(self.num_joints)])
 
@@ -129,11 +131,11 @@ class StructureEncoder(nn.Module):
 
         # fwd pass through the bone encoder
         features = [None] * self.num_joints
-        for i, mlp in enumerate(self.net):
+        for i, mlp in enumerate(self.net): # one joint one MLP
             parent = self.parent_mapping[i]
-            if parent == -1:
+            if parent == -1: # no parent, root joint direct encoding
                 features[i] = mlp(quat[:, i, :])
-            else:
+            else: # has parent, concat parent feature
                 inp = torch.cat((quat[:, i, :], features[parent]), dim=-1)
                 features[i] = mlp(inp)
         features = torch.cat(features, dim=-1)  # B x f_len
